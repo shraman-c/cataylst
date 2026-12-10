@@ -1,18 +1,19 @@
-
 import { NextResponse } from 'next/server';
-
-import { query } from '@/server/neon';
-
+import { query, resolveSqliteDbPath } from '@/server/sqlite';
 
 export async function GET() {
   try {
-    // Test Neon connection
     await query('SELECT 1 as test');
-    return NextResponse.json({ status: 'success', message: 'Neon connection successful' });
+    return NextResponse.json({
+      status: 'success',
+      message: 'SQLite connection successful',
+      provider: 'sqlite',
+      database: resolveSqliteDbPath(),
+    });
   } catch (error) {
-    console.error('Neon connection failed:', error);
+    console.error('SQLite connection failed:', error);
     return NextResponse.json(
-      { status: 'error', message: 'Neon connection failed: ' + (error as Error).message },
+      { status: 'error', message: 'SQLite connection failed: ' + (error as Error).message },
       { status: 500 }
     );
   }

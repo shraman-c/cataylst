@@ -1,30 +1,58 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { DepartmentSchema } from '@/lib/data-schemas';
-import fs from 'fs/promises';
-import path from 'path';
+import { deleteOne, getAll, insertMany, update } from '@/server/sqlite';
 
-const departmentsFilePath = path.join(process.cwd(), 'src', 'lib', 'departments.json');
+function transformDepartmentFromDB(dept: any) {
+  return {
+    code: dept.code,
+    name: dept.name,
+    description: dept.description || '',
+    isActive: Boolean(dept.is_active ?? 1),
+    createdAt: dept.created_at,
+    updatedAt: dept.updated_at,
+  };
+}
 
-// GET /api/data/departments - Get all departments
 export async function GET() {
   try {
-    const fileData = await fs.readFile(departmentsFilePath, 'utf-8');
-    const departments = JSON.parse(fileData);
-    return NextResponse.json(departments);
+    const rows = await getAll('departments');
+    return NextResponse.json(rows.map(transformDepartmentFromDB));
   } catch (error) {
-    if ((error as NodeJS.ErrnoException).code === 'ENOENT') {
-      return NextResponse.json([]); // If file doesn't exist, return empty array
-    }
     console.error('Failed to fetch departments:', error);
     return NextResponse.json({ error: 'Failed to fetch departments' }, { status: 500 });
   }
 }
 
-// POST /api/data/departments - Create a new department
 export async function POST(request: NextRequest) {
   try {
     const body = await request.json();
-    // Validate the request body
+
+    if (body?.data && Array.isArray(body.data)) {
+      const validated = body.data
+        .map((item: any) => {
+          const res = DepartmentSchema.safeParse(item);
+          return res.success ? res.data : null;
+        })
+        .filter(Boolean);
+
+      if (validated.length === 0 && body.data.length > 0) {
+        return NextResponse.json({ error: 'No valid department data to import' }, { status: 400 });
+      }
+
+      await insertMany(
+        'departments',
+        validated.map((d: any) => ({
+          custom_id: d.code,
+          code: d.code,
+          name: d.name,
+          description: d.description || '',
+          is_active: d.isActive !== false,
+        }))
+      );
+
+      return NextResponse.json({ success: true, importedCount: validated.length }, { status: 201 });
+    }
+
     const validation = DepartmentSchema.safeParse(body);
     if (!validation.success) {
       return NextResponse.json(
@@ -32,33 +60,31 @@ export async function POST(request: NextRequest) {
         { status: 400 }
       );
     }
+
     const department = validation.data;
-    // Read current departments
-    let departments = [];
-    try {
-      const fileData = await fs.readFile(departmentsFilePath, 'utf-8');
-      departments = JSON.parse(fileData);
-      if (!Array.isArray(departments)) departments = [];
-    } catch (e) {
-      departments = [];
-    }
-    // Remove any with same code
-    departments = departments.filter((d: any) => d.code !== department.code);
-    departments.push({ ...department, isActive: true });
-    await fs.writeFile(departmentsFilePath, JSON.stringify(departments, null, 2), 'utf-8');
-    return NextResponse.json(department, { status: 201 });
+    const inserted = await insertMany('departments', [
+      {
+        custom_id: department.code,
+        code: department.code,
+        name: department.name,
+        description: department.description || '',
+        is_active: department.isActive !== false,
+      },
+    ]);
+
+    return NextResponse.json(
+      inserted[0] ? transformDepartmentFromDB(inserted[0]) : department,
+      { status: 201 }
+    );
   } catch (error) {
     console.error('Failed to create department:', error);
     return NextResponse.json({ error: 'Failed to create department' }, { status: 500 });
   }
 }
 
-// PUT /api/data/departments - Update a department
 export async function PUT(request: NextRequest) {
   try {
     const body = await request.json();
-    
-    // Validate the request body
     const validation = DepartmentSchema.safeParse(body);
     if (!validation.success) {
       return NextResponse.json(
@@ -68,33 +94,37 @@ export async function PUT(request: NextRequest) {
     }
 
     const department = validation.data;
-    
-    // In a real app, you would update in database here
-    // For now, just return the updated department
-    const updatedDepartment = {
-      ...department,
-      updatedAt: new Date().toISOString(),
-    };
+    const updated = await update('departments', department.code, {
+      name: department.name,
+      description: department.description || '',
+      is_active: department.isActive !== false,
+    });
 
-    return NextResponse.json(updatedDepartment);
+    if (!updated) {
+      return NextResponse.json({ error: 'Department not found' }, { status: 404 });
+    }
+
+    return NextResponse.json(transformDepartmentFromDB(updated));
   } catch (error) {
     console.error('Failed to update department:', error);
     return NextResponse.json({ error: 'Failed to update department' }, { status: 500 });
   }
 }
 
-// DELETE /api/data/departments - Delete a department
 export async function DELETE(request: NextRequest) {
   try {
     const { searchParams } = new URL(request.url);
     const code = searchParams.get('code');
-    
+
     if (!code) {
       return NextResponse.json({ error: 'Department code is required' }, { status: 400 });
     }
 
-    // In a real app, you would delete from database here
-    // For now, just return success
+    const deleted = await deleteOne('departments', code);
+    if (!deleted) {
+      return NextResponse.json({ error: 'Department not found' }, { status: 404 });
+    }
+
     return NextResponse.json({ message: 'Department deleted successfully' });
   } catch (error) {
     console.error('Failed to delete department:', error);

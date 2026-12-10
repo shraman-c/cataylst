@@ -1,26 +1,15 @@
 import { NextRequest, NextResponse } from 'next/server';
-import fs from 'fs/promises';
-import path from 'path';
 import { TeacherSchema } from '@/lib/data-schemas';
+import { findByCustomId, parseJsonField, update } from '@/server/sqlite';
 
-const teachersFilePath = path.join(process.cwd(), 'src', 'lib', 'teachers.json');
+const DEFAULT_PERMISSIONS = {
+  canManageStudents: false,
+  canManageCourses: false,
+  canManageLabs: false,
+  canViewReports: false,
+  canManageSchedule: false,
+};
 
-async function readTeachers() {
-  try {
-    const raw = await fs.readFile(teachersFilePath, 'utf-8');
-    return JSON.parse(raw);
-  } catch (e: any) {
-    if (e.code === 'ENOENT') return [];
-    throw e;
-  }
-}
-
-async function writeTeachers(data: any) {
-  await fs.writeFile(teachersFilePath, JSON.stringify(data, null, 2), 'utf-8');
-}
-
-// PUT /api/data/teachers/update
-// Body: { teacherId: string, updates: Partial<Teacher> }
 export async function PUT(req: NextRequest) {
   try {
     const body = await req.json();
@@ -30,21 +19,44 @@ export async function PUT(req: NextRequest) {
       return NextResponse.json({ error: 'teacherId and updates object are required' }, { status: 400 });
     }
 
-    const teachers = await readTeachers();
-    const idx = teachers.findIndex((t: any) => t.id === teacherId);
-    if (idx === -1) {
+    const existing = await findByCustomId('teachers', teacherId);
+    if (!existing) {
       return NextResponse.json({ error: 'Teacher not found' }, { status: 404 });
     }
 
-    // Validate updated teacher
-    const candidate = { ...teachers[idx], ...updates };
+    const currentTeacher = {
+      id: existing.custom_id,
+      name: existing.name,
+      teacherId: existing.teacher_id,
+      subjects: parseJsonField<string[]>(existing.subjects, []),
+      availability: parseJsonField<Record<string, string[]>>(existing.availability, {}),
+      department: existing.department || 'CSE',
+      designation: existing.designation || 'Assistant Professor',
+      departmentalRole: existing.departmental_role || 'Teacher',
+      departmentalPermissions: parseJsonField(existing.departmental_permissions, DEFAULT_PERMISSIONS),
+      isActive: Boolean(existing.is_active ?? 1),
+    };
+
+    const candidate = { ...currentTeacher, ...updates };
     const parsed = TeacherSchema.safeParse(candidate);
     if (!parsed.success) {
-      return NextResponse.json({ error: 'Invalid teacher data', details: parsed.error.flatten() }, { status: 400 });
+      return NextResponse.json(
+        { error: 'Invalid teacher data', details: parsed.error.flatten() },
+        { status: 400 }
+      );
     }
 
-    teachers[idx] = parsed.data;
-    await writeTeachers(teachers);
+    await update('teachers', teacherId, {
+      name: parsed.data.name,
+      teacher_id: parsed.data.teacherId,
+      subjects: parsed.data.subjects,
+      availability: parsed.data.availability,
+      department: parsed.data.department,
+      designation: parsed.data.designation,
+      departmental_role: parsed.data.departmentalRole,
+      departmental_permissions: parsed.data.departmentalPermissions,
+      is_active: parsed.data.isActive,
+    });
 
     return NextResponse.json({ success: true, teacher: parsed.data });
   } catch (e: any) {

@@ -1,32 +1,13 @@
 import { NextRequest, NextResponse } from 'next/server';
-import fs from 'fs/promises';
-import path from 'path';
 import { RoomSchema } from '@/lib/data-schemas';
-
-const roomsFilePath = path.join(process.cwd(), 'src', 'lib', 'rooms.json');
-
-async function getRooms() {
-  try {
-    const data = await fs.readFile(roomsFilePath, 'utf-8');
-    return JSON.parse(data);
-  } catch (error) {
-    if ((error as NodeJS.ErrnoException).code === 'ENOENT') {
-      return [];
-    }
-    throw error;
-  }
-}
-
-async function saveRooms(data: any) {
-  await fs.writeFile(roomsFilePath, JSON.stringify(data, null, 2), 'utf-8');
-}
+import { findByCustomId, update } from '@/server/sqlite';
 
 export async function PUT(req: NextRequest) {
   try {
     let body;
     try {
       body = await req.json();
-    } catch (e) {
+    } catch {
       return NextResponse.json({ error: 'Invalid JSON in request body' }, { status: 400 });
     }
 
@@ -40,45 +21,49 @@ export async function PUT(req: NextRequest) {
       return NextResponse.json({ error: 'Updates object is required' }, { status: 400 });
     }
 
-    // Get current rooms data
-    const rooms = await getRooms();
-    
-    // Find the room to update
-    const roomIndex = rooms.findIndex((room: any) => room.id === roomId);
-    
-    if (roomIndex === -1) {
+    const existing = await findByCustomId('rooms', roomId);
+    if (!existing) {
       return NextResponse.json({ error: 'Room not found' }, { status: 404 });
     }
 
-    // Update the room with provided updates
-    const updatedRoom = { ...rooms[roomIndex], ...updates };
+    const currentRoom = {
+      id: existing.custom_id,
+      name: existing.name,
+      capacity: Number(existing.capacity) || 0,
+      isLab: Boolean(existing.is_lab),
+    };
 
-    // Validate the updated room
-    try {
-      RoomSchema.parse(updatedRoom);
-    } catch (validationError) {
-      return NextResponse.json({ 
-        error: 'Invalid room data', 
-        details: validationError 
-      }, { status: 400 });
+    const candidate = { ...currentRoom, ...updates };
+    const parsed = RoomSchema.safeParse(candidate);
+    if (!parsed.success) {
+      return NextResponse.json(
+        { error: 'Invalid room data', details: parsed.error.flatten() },
+        { status: 400 }
+      );
     }
 
-    // Update the room in the array
-    rooms[roomIndex] = updatedRoom;
-
-    // Save back to file
-    await saveRooms(rooms);
-
-    return NextResponse.json({ 
-      success: true, 
-      message: 'Room updated successfully',
-      room: updatedRoom 
+    const updated = await update('rooms', roomId, {
+      name: parsed.data.name,
+      capacity: parsed.data.capacity,
+      is_lab: parsed.data.isLab,
     });
 
+    const responseRoom = updated
+      ? {
+          id: updated.custom_id,
+          name: updated.name,
+          capacity: Number(updated.capacity) || 0,
+          isLab: Boolean(updated.is_lab),
+        }
+      : parsed.data;
+
+    return NextResponse.json({
+      success: true,
+      message: 'Room updated successfully',
+      room: responseRoom,
+    });
   } catch (error) {
     console.error('Error updating room:', error);
-    return NextResponse.json({ 
-      error: 'Failed to update room' 
-    }, { status: 500 });
+    return NextResponse.json({ error: 'Failed to update room' }, { status: 500 });
   }
 }

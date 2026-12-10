@@ -92,6 +92,7 @@ interface AppSidebarProps {
   isLoadingData: boolean
   currentTab: string
   setCurrentTab: (tab: string) => void
+  onNavigateStart?: (tab: string, url: string) => void
 }
 
 const navigationGroups = {
@@ -239,7 +240,7 @@ function NavigationGroup({
 }: {
   group: any,
   pendingRequests: number,
-  onItemClick: () => void
+  onItemClick: (item: any) => void
 }) {
   const [isOpen, setIsOpen] = React.useState(true)
   const pathname = usePathname()
@@ -291,7 +292,7 @@ function NavigationGroup({
                     ? "bg-primary text-primary-foreground hover:bg-primary/90 shadow-sm border border-primary/20" 
                     : "hover:bg-primary/5 hover:text-primary text-foreground border border-transparent hover:border-primary/10"
                 )}
-                onClick={onItemClick}
+                onClick={() => onItemClick(item)}
               >
                 <item.icon className={cn(
                   "h-3 w-3 mr-2 transition-transform duration-200",
@@ -334,8 +335,10 @@ export function AppSidebar({
   isLoadingData,
   currentTab,
   setCurrentTab,
+  onNavigateStart,
 }: AppSidebarProps) {
   const [open, setOpen] = React.useState(false)
+  const pathname = usePathname()
   const pendingRequests = changeRequests.filter(r => r.status === 'pending').length
 
   const SidebarContent = () => (
@@ -422,7 +425,12 @@ export function AppSidebar({
               key={groupIndex}
               group={group}
               pendingRequests={pendingRequests}
-              onItemClick={() => setOpen(false)}
+              onItemClick={(item: any) => {
+                setOpen(false)
+                if (item?.url && item.url !== pathname) {
+                  onNavigateStart?.(item.tab, item.url)
+                }
+              }}
             />
           ))}
         </div>

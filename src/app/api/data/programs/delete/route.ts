@@ -1,7 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { deleteOne, findByCustomId } from '@/server/sqlite';
 
-// DELETE /api/data/programs/delete  
-// Body: { programId: string }
 export async function DELETE(req: NextRequest) {
   try {
     const body = await req.json();
@@ -11,18 +10,23 @@ export async function DELETE(req: NextRequest) {
       return NextResponse.json({ error: 'programId is required' }, { status: 400 });
     }
 
-    // Stub implementation - can be implemented later when program management is needed
-    return NextResponse.json({ 
-      success: true, 
-      message: `Program deletion requested for ID: ${programId}`,
-      note: 'Program deletion functionality is currently disabled'
+    const existing = await findByCustomId('programs', programId);
+    if (!existing) {
+      return NextResponse.json({ error: 'Program not found', programId }, { status: 404 });
+    }
+
+    const deleted = await deleteOne('programs', programId);
+    if (!deleted) {
+      return NextResponse.json({ error: 'Failed to delete program' }, { status: 500 });
+    }
+
+    return NextResponse.json({
+      success: true,
+      message: `Program "${existing.name}" deleted successfully`,
+      deletedProgramId: programId,
     });
-    
   } catch (error: any) {
     console.error('Program delete error:', error);
-    return NextResponse.json({ 
-      error: 'Internal server error', 
-      details: error.message 
-    }, { status: 500 });
+    return NextResponse.json({ error: 'Internal server error', details: error.message }, { status: 500 });
   }
 }

@@ -447,7 +447,7 @@ function getErrorMessage(err: unknown) {
 
 // Export TimetableView for use in JSX
 import { AppSidebar, SidebarLayout } from "@/components/app-sidebar";
-import { Skeleton } from "@/components/ui/skeleton";
+import { TabContentSkeleton } from "@/components/dashboard-skeleton";
 import { DropdownMenu, DropdownMenuTrigger, DropdownMenuContent, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuItem } from "@/components/ui/dropdown-menu";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { Card, CardHeader, CardTitle, CardDescription, CardContent } from "@/components/ui/card";
@@ -505,14 +505,29 @@ const AvailabilityDisplay: React.FC<AvailabilityDisplayProps> = ({ availability 
   );
 };
 
-export default function CatalystDashboard({ user, initialTab = 'timetable' }: { user: any; initialTab?: string }) {
+export default function CatalystDashboard({
+  user,
+  initialTab = 'timetable',
+  isRouteTransitioning = false,
+  pendingTab = null,
+  onNavigateStart,
+}: {
+  user: any;
+  initialTab?: string;
+  isRouteTransitioning?: boolean;
+  pendingTab?: string | null;
+  onNavigateStart?: (tab: string, url: string) => void;
+}) {
   const [view, setView] = React.useState(user.role)
   const [selectedUserId, setSelectedUserId] = React.useState<string | null>(user.role === 'admin' ? null : user.userId);
   const [currentTab, setCurrentTab] = React.useState(initialTab)
+  const deferredTab = React.useDeferredValue(currentTab)
   
   // Update currentTab when route changes (initialTab prop changes)
   React.useEffect(() => {
-    setCurrentTab(initialTab)
+    React.startTransition(() => {
+      setCurrentTab(initialTab)
+    })
   }, [initialTab])
   const [timetable, setTimetable] = React.useState<TimetableSlot[]>([])
   const [changeRequests, setChangeRequests] = React.useState<ChangeRequest[]>([]);
@@ -915,13 +930,18 @@ export default function CatalystDashboard({ user, initialTab = 'timetable' }: { 
       return false;
     });
 
+  const activeSkeletonTab = pendingTab || currentTab
+  const showSkeleton = isLoadingData || isRouteTransitioning || deferredTab !== currentTab
+
   const renderTabContent = () => {
-    switch (currentTab) {
+    if (showSkeleton) {
+      return <TabContentSkeleton tab={activeSkeletonTab} />
+    }
+
+    switch (deferredTab) {
       case 'timetable':
         return (
-          <div>
-            {isLoadingData ? <Skeleton className="h-64 w-full" /> : <TimetableView timetable={filteredTimetable} conflicts={conflicts} ignoredConflicts={ignoredConflicts} onIgnoreConflict={handleIgnoreConflict} view={view} user={user} teachers={teachers} students={students} courses={courses} rooms={rooms} onTimetableUpdate={() => requestRefresh('timetable-updated')} />}
-          </div>
+          <TimetableView timetable={filteredTimetable} conflicts={conflicts} ignoredConflicts={ignoredConflicts} onIgnoreConflict={handleIgnoreConflict} view={view} user={user} teachers={teachers} students={students} courses={courses} rooms={rooms} onTimetableUpdate={() => requestRefresh('timetable-updated')} />
         )
       case 'requests':
         return <ChangeRequestsTable requests={changeRequests} onUpdated={() => requestRefresh('change-request-updated')} timetable={timetable} courses={courses} />
@@ -976,6 +996,7 @@ export default function CatalystDashboard({ user, initialTab = 'timetable' }: { 
                 isLoadingData={isLoadingData}
                 currentTab={currentTab}
                 setCurrentTab={setCurrentTab}
+                onNavigateStart={onNavigateStart}
               />
               
               {/* Logo and App Name */}
@@ -987,30 +1008,30 @@ export default function CatalystDashboard({ user, initialTab = 'timetable' }: { 
               {/* Page Title and Description */}
               <div className="flex flex-col min-w-0 flex-1 ml-2 sm:ml-4">
                 <h1 className="text-sm sm:text-base lg:text-lg font-semibold truncate">
-                  {currentTab === 'timetable' ? (view === 'admin' ? 'Master Timetable' : `My Schedule${selectedUserData ? ` - ${selectedUserData.name}` : ''}`) :
-                   currentTab === 'requests' ? 'Change Requests' :
-                   currentTab === 'students' ? 'Students' :
-                   currentTab === 'teachers' ? 'Teachers' :
-                   currentTab === 'courses' ? 'Courses' :
-                   currentTab === 'rooms' ? 'Rooms' :
-                   currentTab === 'programs' ? 'Programs' :
-                   currentTab === 'sections' ? 'Sections' :
-                   currentTab === 'departments' ? 'Departments' :
-                   currentTab === 'labs' ? 'Labs' :
-                   currentTab === 'passwords' ? 'Password Management' : 'Dashboard'}
+                  {activeSkeletonTab === 'timetable' ? (view === 'admin' ? 'Master Timetable' : `My Schedule${selectedUserData ? ` - ${selectedUserData.name}` : ''}`) :
+                   activeSkeletonTab === 'requests' ? 'Change Requests' :
+                   activeSkeletonTab === 'students' ? 'Students' :
+                   activeSkeletonTab === 'teachers' ? 'Teachers' :
+                   activeSkeletonTab === 'courses' ? 'Courses' :
+                   activeSkeletonTab === 'rooms' ? 'Rooms' :
+                   activeSkeletonTab === 'programs' ? 'Programs' :
+                   activeSkeletonTab === 'sections' ? 'Sections' :
+                   activeSkeletonTab === 'departments' ? 'Departments' :
+                   activeSkeletonTab === 'labs' ? 'Labs' :
+                   activeSkeletonTab === 'passwords' ? 'Password Management' : 'Dashboard'}
                 </h1>
                 <p className="text-xs sm:text-sm text-muted-foreground hidden md:block truncate">
-                  {currentTab === 'timetable' ? (view === 'admin' ? 'Full view of all scheduled classes. Conflicts are highlighted in red.' : 'Your personalized academic schedule.') :
-                   currentTab === 'requests' ? 'Review and manage timetable change requests from teachers' :
-                   currentTab === 'students' ? 'Manage student records and information' :
-                   currentTab === 'teachers' ? 'Manage teacher profiles and availability' :
-                   currentTab === 'courses' ? 'Manage course information and details' :
-                   currentTab === 'rooms' ? 'Manage room allocation and settings' :
-                   currentTab === 'programs' ? 'Manage academic programs and structure' :
-                   currentTab === 'sections' ? 'Manage sections and capacity assignments' :
-                   currentTab === 'departments' ? 'Manage academic departments and organization' :
-                   currentTab === 'labs' ? 'Manage laboratory facilities and equipment' :
-                   currentTab === 'passwords' ? 'Generate and reset user passwords' : 'Dashboard overview and system status'}
+                  {activeSkeletonTab === 'timetable' ? (view === 'admin' ? 'Full view of all scheduled classes. Conflicts are highlighted in red.' : 'Your personalized academic schedule.') :
+                   activeSkeletonTab === 'requests' ? 'Review and manage timetable change requests from teachers' :
+                   activeSkeletonTab === 'students' ? 'Manage student records and information' :
+                   activeSkeletonTab === 'teachers' ? 'Manage teacher profiles and availability' :
+                   activeSkeletonTab === 'courses' ? 'Manage course information and details' :
+                   activeSkeletonTab === 'rooms' ? 'Manage room allocation and settings' :
+                   activeSkeletonTab === 'programs' ? 'Manage academic programs and structure' :
+                   activeSkeletonTab === 'sections' ? 'Manage sections and capacity assignments' :
+                   activeSkeletonTab === 'departments' ? 'Manage academic departments and organization' :
+                   activeSkeletonTab === 'labs' ? 'Manage laboratory facilities and equipment' :
+                   activeSkeletonTab === 'passwords' ? 'Generate and reset user passwords' : 'Dashboard overview and system status'}
                 </p>
               </div>
 
@@ -1049,7 +1070,11 @@ export default function CatalystDashboard({ user, initialTab = 'timetable' }: { 
 
         {/* Main Content */}
         <main className="flex-1 space-y-3 sm:space-y-4 p-2 sm:p-3 md:p-4 lg:p-6 xl:p-8">
-          {renderTabContent()}
+          <React.Suspense fallback={<TabContentSkeleton tab={activeSkeletonTab} />}>
+            <div className="transition-opacity duration-200">
+              {renderTabContent()}
+            </div>
+          </React.Suspense>
         </main>
         
         {/* User Registration Dialog */}

@@ -1,15 +1,49 @@
+import { NextResponse, type NextRequest } from 'next/server';
+import { cookies } from 'next/headers';
+import { jwtVerify } from 'jose';
 
-import { NextResponse, type NextRequest } from 'next/server'
-import { SUPABASE_AUTH_COOKIE_NAMES } from './src/lib/supabase-auth'
+const JWT_SECRET = process.env.JWT_SECRET || 'your-default-secret-key';
+const secret = new TextEncoder().encode(JWT_SECRET);
 
-export function middleware(request: NextRequest) {
-  const accessToken = request.cookies.get(SUPABASE_AUTH_COOKIE_NAMES.access)?.value;
+export async function middleware(request: NextRequest) {
+  const cookieStore = await cookies();
+  const token = cookieStore.get('auth-token')?.value;
 
-  if (!accessToken) {
+  let user: Record<string, any> | null = null;
+  if (token) {
+    try {
+      const { payload } = await jwtVerify(token, secret);
+      user = payload;
+    } catch {
+      user = null;
+    }
+  }
+
+  const isDashboardRoute = request.nextUrl.pathname.startsWith('/dashboard');
+  const isLoginRoute = request.nextUrl.pathname.startsWith('/login');
+
+  if (!user) {
+    if (isDashboardRoute) {
+      return NextResponse.redirect(new URL('/login', request.url));
+    }
     return NextResponse.next();
   }
 
-  if (request.nextUrl.pathname.startsWith('/login')) {
+  const userRole = String(user.role || 'student');
+
+  if (isDashboardRoute) {
+    const pathname = request.nextUrl.pathname;
+
+    if (pathname.startsWith('/dashboard/user-management') && userRole !== 'admin') {
+      return NextResponse.redirect(new URL('/dashboard', request.url));
+    }
+
+    if (pathname.startsWith('/dashboard/teachers') && !['admin', 'teacher'].includes(userRole)) {
+      return NextResponse.redirect(new URL('/dashboard', request.url));
+    }
+  }
+
+  if (isLoginRoute) {
     return NextResponse.redirect(new URL('/dashboard', request.url));
   }
 
@@ -18,4 +52,4 @@ export function middleware(request: NextRequest) {
 
 export const config = {
   matcher: ['/dashboard/:path*', '/login', '/login/:path*'],
-}
+};

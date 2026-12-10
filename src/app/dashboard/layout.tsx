@@ -1,19 +1,31 @@
-import { cookies } from "next/headers"
-import ClientDashboard from "@/components/client-dashboard"
-import { SUPABASE_AUTH_COOKIE_NAMES, getAppUserFromAccessToken } from "@/lib/supabase-auth"
+import { cookies } from 'next/headers';
+import { jwtVerify } from 'jose';
+import ClientDashboard from '@/components/client-dashboard';
+
+const JWT_SECRET = process.env.JWT_SECRET || 'your-default-secret-key';
+const secret = new TextEncoder().encode(JWT_SECRET);
 
 async function getUserFromToken() {
   const cookieStore = await cookies();
-  const cookie = cookieStore.get(SUPABASE_AUTH_COOKIE_NAMES.access);
-  if (!cookie) return null;
+  const cookie = cookieStore.get('auth-token');
+  if (!cookie?.value) return null;
 
-  return getAppUserFromAccessToken(cookie.value);
+  try {
+    const { payload } = await jwtVerify(cookie.value, secret);
+    return {
+      userId: String(payload.userId || payload.id || payload.username || 'user'),
+      role: (payload.role as 'admin' | 'teacher' | 'student') || 'student',
+      name: String(payload.name || payload.username || 'User'),
+    };
+  } catch {
+    return null;
+  }
 }
 
 export default async function DashboardLayout({
   children,
 }: {
-  children: React.ReactNode
+  children: React.ReactNode;
 }) {
   const user = await getUserFromToken();
   const defaultUser = user || { userId: 'demo', role: 'admin', name: 'Demo User' };

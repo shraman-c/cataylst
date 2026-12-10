@@ -1,51 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
-import fs from 'fs/promises';
-import path from 'path';
-
-import { readAccountRegistry, writeAccountRegistry, hasRegistryAccount } from '@/lib/auth-registry';
-import { createSupabaseAdminClient, createSupabaseAuthClient, toSupabaseEmail } from '@/lib/supabase-auth';
-
-const studentsFilePath = path.join(process.cwd(), 'src', 'lib', 'students.json');
-const teachersFilePath = path.join(process.cwd(), 'src', 'lib', 'teachers.json');
-
-async function getJSONData(filePath: string) {
-  try {
-    const data = await fs.readFile(filePath, 'utf-8');
-    const parsed = JSON.parse(data);
-    return Array.isArray(parsed) ? parsed : [];
-  } catch (error) {
-    if ((error as NodeJS.ErrnoException).code === 'ENOENT') {
-      return [];
-    }
-    throw error;
-  }
-}
-
-async function createSupabaseAccount(args: {
-  email: string;
-  password: string;
-  metadata: Record<string, string>;
-}) {
-  const useAdminClient = Boolean(process.env.SUPABASE_SERVICE_ROLE_KEY);
-  const supabase = useAdminClient ? createSupabaseAdminClient() : createSupabaseAuthClient();
-
-  if (useAdminClient) {
-    return supabase.auth.admin.createUser({
-      email: args.email,
-      password: args.password,
-      email_confirm: true,
-      user_metadata: args.metadata,
-    });
-  }
-
-  return supabase.auth.signUp({
-    email: args.email,
-    password: args.password,
-    options: {
-      data: args.metadata,
-    },
-  });
-}
+import bcrypt from 'bcrypt';
+import { getAll, insert, query } from '@/server/sqlite';
 
 export async function POST(req: NextRequest) {
   try {
@@ -62,72 +17,60 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: 'All fields are required' }, { status: 400 });
     }
 
-    if (password.length < 6) {
+    if (String(password).length < 6) {
       return NextResponse.json({ error: 'Password must be at least 6 characters' }, { status: 400 });
     }
-
-    const allStudents = await getJSONData(studentsFilePath);
-    const allTeachers = await getJSONData(teachersFilePath);
-    const registry = await readAccountRegistry();
 
     let username: string;
     let name: string;
     let profileId: string;
 
     if (role === 'student') {
-      const selectedStudent = allStudents.find((student: any) => student.id === userId);
-      if (!selectedStudent) return NextResponse.json({ error: 'Selected student not found' }, { status: 404 });
-
-      username = selectedStudent.studentId;
+      const students = await query(
+        'SELECT * FROM students WHERE custom_id = ? OR student_id = ? LIMIT 1',
+        [userId, userId]
+      );
+      const selectedStudent = students[0];
+      if (!selectedStudent) {
+        return NextResponse.json({ error: 'Selected student not found' }, { status: 404 });
+      }
+      username = selectedStudent.student_id || selectedStudent.custom_id;
       name = selectedStudent.name;
-      profileId = selectedStudent.id;
+      profileId = selectedStudent.custom_id;
     } else if (role === 'teacher') {
-      const selectedTeacher = allTeachers.find((teacher: any) => teacher.id === userId);
-      if (!selectedTeacher) return NextResponse.json({ error: 'Selected teacher not found' }, { status: 404 });
-
-      username = selectedTeacher.teacherId;
+      const teachers = await query(
+        'SELECT * FROM teachers WHERE custom_id = ? OR teacher_id = ? LIMIT 1',
+        [userId, userId]
+      );
+      const selectedTeacher = teachers[0];
+      if (!selectedTeacher) {
+        return NextResponse.json({ error: 'Selected teacher not found' }, { status: 404 });
+      }
+      username = selectedTeacher.teacher_id || selectedTeacher.custom_id;
       name = selectedTeacher.name;
-      profileId = selectedTeacher.id;
+      profileId = selectedTeacher.custom_id;
     } else {
-      username = userId;
+      username = String(userId).trim();
       name = 'Admin';
-      profileId = userId;
+      profileId = username;
     }
 
-    const email = toSupabaseEmail(username);
-    if (hasRegistryAccount(registry, { profileId, username, email })) {
+    const existing = await query(
+      'SELECT custom_id FROM users WHERE custom_id = ? OR username = ? LIMIT 1',
+      [profileId, username]
+    );
+    if (existing.length > 0) {
       return NextResponse.json({ error: 'User account already exists for this ID' }, { status: 409 });
     }
 
-    const metadata = {
+    const hashedPassword = await bcrypt.hash(password, 10);
+    await insert('users', {
+      custom_id: profileId,
+      username,
+      password: hashedPassword,
       name,
       role,
-      username,
-      profileId,
-    };
-
-    const { data, error } = await createSupabaseAccount({
-      email,
-      password,
-      metadata,
     });
-
-    if (error || !data.user) {
-      return NextResponse.json({ error: error?.message || 'Failed to create Supabase user' }, { status: 400 });
-    }
-
-    await writeAccountRegistry([
-      ...registry,
-      {
-        id: profileId,
-        profileId,
-        authUserId: data.user.id,
-        username,
-        email,
-        name,
-        role,
-      },
-    ]);
 
     return NextResponse.json({ success: true, userId: profileId }, { status: 201 });
   } catch (err: any) {
@@ -138,16 +81,31 @@ export async function POST(req: NextRequest) {
 
 export async function GET() {
   try {
-    const students = await getJSONData(studentsFilePath);
-    const teachers = await getJSONData(teachersFilePath);
-    const registry = await readAccountRegistry();
+    const [students, teachers, users] = await Promise.all([
+      getAll('students'),
+      getAll('teachers'),
+      getAll('users'),
+    ]);
 
-    const userIdsWithAccounts = new Set(
-      registry.flatMap((entry) => [entry.id, entry.profileId, entry.username, entry.email].filter(Boolean).map(String))
+    const userKeys = new Set<string>(
+      users.flatMap((u) => [u.custom_id, u.username].filter(Boolean).map(String))
     );
 
-    const availableStudents = students.filter((student: any) => !userIdsWithAccounts.has(student.id) && !userIdsWithAccounts.has(student.studentId));
-    const availableTeachers = teachers.filter((teacher: any) => !userIdsWithAccounts.has(teacher.id) && !userIdsWithAccounts.has(teacher.teacherId));
+    const availableStudents = students
+      .filter((s) => !userKeys.has(s.custom_id) && !userKeys.has(s.student_id))
+      .map((s) => ({
+        id: s.custom_id,
+        name: s.name,
+        studentId: s.student_id,
+      }));
+
+    const availableTeachers = teachers
+      .filter((t) => !userKeys.has(t.custom_id) && !userKeys.has(t.teacher_id))
+      .map((t) => ({
+        id: t.custom_id,
+        name: t.name,
+        teacherId: t.teacher_id,
+      }));
 
     return NextResponse.json({ students: availableStudents, teachers: availableTeachers });
   } catch (err: any) {

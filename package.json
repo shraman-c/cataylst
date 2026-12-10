@@ -14,7 +14,9 @@
     "cf:build": "npx @cloudflare/next-on-pages@1",
     "start": "next start",
     "lint": "next lint",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "db:setup": "tsx setup-schema.ts",
+    "db:reset": "tsx setup-schema.ts --force"
   },
   "dependencies": {
     "@genkit-ai/googleai": "^1.14.1",
