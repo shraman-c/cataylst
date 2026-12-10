@@ -13,13 +13,13 @@ export default function LandingPage() {
       <header className="flex justify-between items-center px-6 sm:px-12 py-4 bg-black/50 backdrop-blur-md">
         <div className="flex items-center gap-2">
           <CatalystIcon className="h-8 w-8 text-primary" />
-          <span className="text-2xl font-bold text-primary">Catalyst</span>
+          <span className="font-headline text-2xl font-bold tracking-tight text-primary">Catalyst</span>
         </div>
         <button
           onClick={() => router.push("/login")}
-          className="px-6 py-2 rounded-lg text-sm sm:text-base font-semibold bg-primary text-black hover:bg-primary/90 transition"
+          className="inline-flex items-center justify-center min-h-[44px] px-6 py-2.5 sm:py-2 rounded-lg text-sm sm:text-base font-semibold bg-primary text-primary-foreground hover:bg-primary/90 transition"
         >
-          Login
+          Sign in
         </button>
       </header>
 
@@ -29,7 +29,7 @@ export default function LandingPage() {
           initial={{ opacity: 0, y: 40 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.6 }}
-          className="text-3xl sm:text-5xl font-bold text-white leading-snug max-w-3xl"
+          className="font-headline text-3xl sm:text-5xl font-bold text-white leading-[1.15] tracking-tight max-w-3xl"
         >
           AI-Powered Timetable Generation for{" "}
           <span className="text-primary">NEP 2020</span>
@@ -75,8 +75,8 @@ export default function LandingPage() {
               Flexible Credit System
             </h3>
             <p className="text-white/70 text-sm">
-              Seamlessly handle majors, minors, skill-based, and value-added
-              courses.
+              Manage majors, minors, skill-based, and value-added
+              courses in one schedule.
             </p>
           </div>
         </div>

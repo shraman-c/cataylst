@@ -337,8 +337,8 @@ const UserRegistrationDialog = ({ onUpdated }: { onUpdated: () => void }) => {
                 <div className="border-b pb-2">
                   <h3 className="text-lg font-medium">Weekly Availability</h3>
                   <div className="flex gap-2 mt-2">
-                    <Button type="button" size="sm" variant="outline" onClick={fillAllDays} className="bg-green-50 hover:bg-green-100 text-green-700 border-green-200">Fill All Days</Button>
-                    <Button type="button" size="sm" variant="outline" onClick={clearAllDays} className="bg-red-50 hover:bg-red-100 text-red-700 border-red-200">Clear All Days</Button>
+                    <Button type="button" size="sm" variant="outline" onClick={fillAllDays}>Fill All Days</Button>
+                    <Button type="button" size="sm" variant="outline" onClick={clearAllDays} className="text-destructive border-destructive/30 hover:bg-destructive/10">Clear All Days</Button>
                   </div>
                 </div>
 
@@ -446,7 +446,7 @@ function getErrorMessage(err: unknown) {
 
 
 // Export TimetableView for use in JSX
-import { AppSidebar, SidebarLayout } from "@/components/app-sidebar";
+import { AppSidebar, DesktopSidebar, SidebarLayout } from "@/components/app-sidebar";
 import { TabContentSkeleton } from "@/components/dashboard-skeleton";
 import { DropdownMenu, DropdownMenuTrigger, DropdownMenuContent, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuItem } from "@/components/ui/dropdown-menu";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
@@ -968,48 +968,50 @@ export default function CatalystDashboard({
     }
   }
       
+  const sidebarProps = {
+    user,
+    view,
+    setView,
+    selectedUserId,
+    setSelectedUserId,
+    teachers,
+    students,
+    changeRequests,
+    dbStatus,
+    onGenerateTimetable: handleGenerateTimetable,
+    onRegisterUser: () => {
+      const dialog = document.querySelector('[data-dialog-trigger="user-registration"]') as HTMLElement;
+      if (dialog) dialog.click();
+    },
+    isGenerating,
+    isLoadingData,
+    currentTab,
+    setCurrentTab,
+    onNavigateStart,
+  };
+
   return (
     <SidebarLayout>
-      <div className="flex flex-col w-full min-h-screen">
+      <DesktopSidebar {...sidebarProps} />
+      <div className="flex flex-1 flex-col min-w-0 min-h-screen">
         {/* Header */}
         <header className="sticky top-0 z-40 w-full border-b bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/60">
-          <div className="flex h-12 sm:h-14 items-center space-x-2 sm:space-x-4 px-3 sm:px-4 lg:px-6">
-            <div className="flex items-center gap-2 sm:gap-3 w-full">
-              {/* Hamburger menu on the left */}
-              <AppSidebar
-                user={user}
-                view={view}
-                setView={setView}
-                selectedUserId={selectedUserId}
-                setSelectedUserId={setSelectedUserId}
-                teachers={teachers}
-                students={students}
-                changeRequests={changeRequests}
-                dbStatus={dbStatus}
-                onGenerateTimetable={handleGenerateTimetable}
-                onRegisterUser={() => {
-                  // Trigger user registration - we'll use the existing dialog component
-                  const dialog = document.querySelector('[data-dialog-trigger="user-registration"]') as HTMLElement;
-                  if (dialog) dialog.click();
-                }}
-                isGenerating={isGenerating}
-                isLoadingData={isLoadingData}
-                currentTab={currentTab}
-                setCurrentTab={setCurrentTab}
-                onNavigateStart={onNavigateStart}
-              />
+          <div className="flex h-14 items-center px-4 sm:px-6 lg:px-8">
+            <div className="flex items-center gap-3 w-full">
+              {/* Mobile hamburger menu */}
+              <AppSidebar {...sidebarProps} />
               
-              {/* Logo and App Name */}
-              <div className="flex items-center gap-1.5 sm:gap-2">
-                <CatalystIcon className="h-6 w-6 sm:h-7 sm:w-7 text-primary" />
-                <span className="font-semibold text-base sm:text-lg">Catalyst</span>
+              {/* Logo on mobile (desktop sidebar already shows it) */}
+              <div className="flex lg:hidden items-center gap-2">
+                <CatalystIcon className="h-5 w-5 text-primary" />
+                <span className="font-headline font-medium tracking-tight text-base">Catalyst</span>
               </div>
               
               {/* Page Title and Description */}
-              <div className="flex flex-col min-w-0 flex-1 ml-2 sm:ml-4">
-                <h1 className="text-sm sm:text-base lg:text-lg font-semibold truncate">
-                  {activeSkeletonTab === 'timetable' ? (view === 'admin' ? 'Master Timetable' : `My Schedule${selectedUserData ? ` - ${selectedUserData.name}` : ''}`) :
-                   activeSkeletonTab === 'requests' ? 'Change Requests' :
+              <div className="flex flex-col min-w-0 flex-1">
+                <h1 className="font-headline text-base sm:text-lg font-medium leading-snug tracking-tight truncate">
+                  {activeSkeletonTab === 'timetable' ? (view === 'admin' ? 'Master timetable' : `My schedule${selectedUserData ? ` · ${selectedUserData.name}` : ''}`) :
+                   activeSkeletonTab === 'requests' ? 'Change requests' :
                    activeSkeletonTab === 'students' ? 'Students' :
                    activeSkeletonTab === 'teachers' ? 'Teachers' :
                    activeSkeletonTab === 'courses' ? 'Courses' :
@@ -1018,20 +1020,20 @@ export default function CatalystDashboard({
                    activeSkeletonTab === 'sections' ? 'Sections' :
                    activeSkeletonTab === 'departments' ? 'Departments' :
                    activeSkeletonTab === 'labs' ? 'Labs' :
-                   activeSkeletonTab === 'passwords' ? 'Password Management' : 'Dashboard'}
+                   activeSkeletonTab === 'passwords' ? 'User management' : 'Dashboard'}
                 </h1>
                 <p className="text-xs sm:text-sm text-muted-foreground hidden md:block truncate">
-                  {activeSkeletonTab === 'timetable' ? (view === 'admin' ? 'Full view of all scheduled classes. Conflicts are highlighted in red.' : 'Your personalized academic schedule.') :
-                   activeSkeletonTab === 'requests' ? 'Review and manage timetable change requests from teachers' :
-                   activeSkeletonTab === 'students' ? 'Manage student records and information' :
-                   activeSkeletonTab === 'teachers' ? 'Manage teacher profiles and availability' :
-                   activeSkeletonTab === 'courses' ? 'Manage course information and details' :
-                   activeSkeletonTab === 'rooms' ? 'Manage room allocation and settings' :
-                   activeSkeletonTab === 'programs' ? 'Manage academic programs and structure' :
-                   activeSkeletonTab === 'sections' ? 'Manage sections and capacity assignments' :
-                   activeSkeletonTab === 'departments' ? 'Manage academic departments and organization' :
+                  {activeSkeletonTab === 'timetable' ? (view === 'admin' ? 'Full view of scheduled classes and slot conflicts' : 'Your academic class schedule') :
+                   activeSkeletonTab === 'requests' ? 'Review timetable change requests from faculty' :
+                   activeSkeletonTab === 'students' ? 'Manage student records and semester enrollments' :
+                   activeSkeletonTab === 'teachers' ? 'Manage faculty profiles, subjects, and availability' :
+                   activeSkeletonTab === 'courses' ? 'Manage course catalog, credits, and NEP types' :
+                   activeSkeletonTab === 'rooms' ? 'Manage classroom capacities and lab rooms' :
+                   activeSkeletonTab === 'programs' ? 'Manage degree programs and semester structure' :
+                   activeSkeletonTab === 'sections' ? 'Manage student sections and capacities' :
+                   activeSkeletonTab === 'departments' ? 'Manage academic departments' :
                    activeSkeletonTab === 'labs' ? 'Manage laboratory facilities and equipment' :
-                   activeSkeletonTab === 'passwords' ? 'Generate and reset user passwords' : 'Dashboard overview and system status'}
+                   activeSkeletonTab === 'passwords' ? 'Generate and reset user passwords' : 'Dashboard overview'}
                 </p>
               </div>
 
@@ -1039,9 +1041,9 @@ export default function CatalystDashboard({
               <div className="ml-auto">
                 <DropdownMenu>
                   <DropdownMenuTrigger asChild>
-                    <Button variant="ghost" className="relative h-8 w-8 rounded-full">
+                    <Button variant="ghost" className="relative h-11 w-11 sm:h-9 sm:w-9 rounded-full p-0">
                       <Avatar className="h-8 w-8">
-                        <AvatarFallback className="bg-primary text-primary-foreground">
+                        <AvatarFallback className="bg-secondary text-secondary-foreground text-xs font-medium">
                           {user.name.split(' ').map((n: string) => n[0]).join('').toUpperCase()}
                         </AvatarFallback>
                       </Avatar>
@@ -1050,15 +1052,15 @@ export default function CatalystDashboard({
                   <DropdownMenuContent className="w-56" align="end" forceMount>
                     <DropdownMenuLabel className="font-normal">
                       <div className="flex flex-col space-y-1">
-                        <p className="text-sm font-medium leading-none">{user.name}</p>
-                        <p className="text-xs leading-none text-muted-foreground">
+                        <p className="text-sm font-medium leading-snug">{user.name}</p>
+                        <p className="text-xs leading-normal text-muted-foreground">
                           {user.role.charAt(0).toUpperCase() + user.role.slice(1)}
                         </p>
                       </div>
                     </DropdownMenuLabel>
                     <DropdownMenuSeparator />
                     <DropdownMenuItem onClick={() => window.location.href = '/'}>
-                      <LogOut className="mr-2 h-4 w-4" />
+                      <LogOut className="mr-2 h-4 w-4" strokeWidth={1.5} />
                       <span>Sign out</span>
                     </DropdownMenuItem>
                   </DropdownMenuContent>
@@ -1069,7 +1071,7 @@ export default function CatalystDashboard({
         </header>
 
         {/* Main Content */}
-        <main className="flex-1 space-y-3 sm:space-y-4 p-2 sm:p-3 md:p-4 lg:p-6 xl:p-8">
+        <main className="flex-1 w-full max-w-[1440px] mx-auto space-y-4 p-4 sm:p-6 lg:p-8">
           <React.Suspense fallback={<TabContentSkeleton tab={activeSkeletonTab} />}>
             <div className="transition-opacity duration-200">
               {renderTabContent()}
@@ -1796,7 +1798,6 @@ function DataManagementTable({ type, data, requestRefresh, programs, departments
                   variant={nepFilter === "nep" ? "default" : "outline"} 
                   size="sm"
                   onClick={() => setNepFilter("nep")}
-                  className="bg-blue-50 hover:bg-blue-100 text-blue-700 border-blue-200"
                 >
                   NEP
                 </Button>
@@ -1804,7 +1805,6 @@ function DataManagementTable({ type, data, requestRefresh, programs, departments
                   variant={nepFilter === "non-nep" ? "default" : "outline"} 
                   size="sm"
                   onClick={() => setNepFilter("non-nep")}
-                  className="bg-gray-50 hover:bg-gray-100 text-gray-700 border-gray-200"
                 >
                   Non-NEP
                 </Button>
@@ -3270,7 +3270,6 @@ function TeacherAvailabilityDialog({ teacher, onUpdated }: { teacher: any, onUpd
               size="sm" 
               variant="outline" 
               onClick={fillAllDays}
-              className="bg-green-50 hover:bg-green-100 text-green-700 border-green-200"
             >
               Fill All Days
             </Button>
@@ -3279,7 +3278,7 @@ function TeacherAvailabilityDialog({ teacher, onUpdated }: { teacher: any, onUpd
               size="sm" 
               variant="outline" 
               onClick={clearAllDays}
-              className="bg-red-50 hover:bg-red-100 text-red-700 border-red-200"
+              className="text-destructive border-destructive/30 hover:bg-destructive/10"
             >
               Clear All Days
             </Button>
@@ -3759,7 +3758,7 @@ function TimetableView({ timetable, conflicts, ignoredConflicts, onIgnoreConflic
         
         {timeSlots.map((time, timeIndex) => (
           <React.Fragment key={time}>
-            <div className="p-2 sm:p-3 font-semibold bg-card text-right text-xs sm:text-sm">{time}</div>
+            <div className="p-2 sm:p-3 font-mono tabular-nums font-medium bg-card text-right text-xs sm:text-sm text-muted-foreground">{time}</div>
             {days.map(day => {
               const slots = getSlotDetails(day, time)
         if (time === "13:30") {
@@ -3783,17 +3782,17 @@ function TimetableView({ timetable, conflicts, ignoredConflicts, onIgnoreConflic
 
                     return (
                       <div key={slotKey} className={cn(
-                        "p-1 sm:p-2 rounded-md text-xs relative",
-                        isConflict ? "bg-destructive/10 border-l-4 border-destructive" : "bg-primary/10 border-l-4 border-primary",
-                        isIgnored && "border-l-4 border-green-500"
+                        "w-full p-2 rounded-md border border-border text-xs relative bg-background",
+                        isConflict ? "bg-destructive/10 border-l-[3px] border-l-destructive" : "border-l-[3px] border-l-primary",
+                        isIgnored && "border-l-[3px] border-l-emerald-500"
                       )}>
-                        <p className="font-bold text-xs sm:text-sm break-words whitespace-normal" title={course?.name}>{course?.name}</p>
-                        <p className="text-xs break-words whitespace-normal" title={view === 'teacher' ? `${students.filter(s => s.electives.includes(course?.id || '')).length} Students` : teacher?.name}>
+                        <p className="font-medium text-xs sm:text-sm break-words whitespace-normal text-foreground" title={course?.name}>{course?.name}</p>
+                        <p className="text-xs text-muted-foreground break-words whitespace-normal" title={view === 'teacher' ? `${students.filter(s => s.electives.includes(course?.id || '')).length} Students` : teacher?.name}>
                           {view === 'teacher' ? `${students.filter(s => s.electives.includes(course?.id || '')).length} Students` : teacher?.name}
                         </p>
-                        <p className="text-xs break-words whitespace-normal" title={room?.name}>{room?.name}</p>
-                        {isConflict && <AlertCircle className="w-3 h-3 sm:w-4 sm:h-4 absolute top-1 right-1 text-destructive" />}
-                        {isIgnored && <ShieldCheck className="w-3 h-3 sm:w-4 sm:h-4 absolute top-1 right-1 text-green-500" />}
+                        <p className="text-xs text-muted-foreground break-words whitespace-normal" title={room?.name}>{room?.name}</p>
+                        {isConflict && <AlertCircle className="w-3.5 h-3.5 absolute top-1.5 right-1.5 text-destructive" strokeWidth={1.5} />}
+                        {isIgnored && <ShieldCheck className="w-3.5 h-3.5 absolute top-1.5 right-1.5 text-emerald-500" strokeWidth={1.5} />}
 
                          {view === 'admin' ? (
                             <div className="absolute bottom-1 right-1 flex gap-1">
@@ -4709,7 +4708,6 @@ function AddTeacherDialog({ onUpdated }: { onUpdated: () => void }) {
                       size="sm" 
                       variant="outline" 
                       onClick={fillAllDays}
-                      className="bg-green-50 hover:bg-green-100 text-green-700 border-green-200"
                     >
                       Fill All Days
                     </Button>
@@ -4718,7 +4716,7 @@ function AddTeacherDialog({ onUpdated }: { onUpdated: () => void }) {
                       size="sm" 
                       variant="outline" 
                       onClick={clearAllDays}
-                      className="bg-red-50 hover:bg-red-100 text-red-700 border-red-200"
+                      className="text-destructive border-destructive/30 hover:bg-destructive/10"
                     >
                       Clear All Days
                     </Button>
@@ -4916,7 +4914,7 @@ function AddRoomDialog({ onUpdated }: { onUpdated: () => void }) {
                       required
                       aria-invalid={!!errors.id}
                     />
-                    {errors.id && <p className="text-xs text-red-500">{errors.id}</p>}
+                    {errors.id && <p className="text-xs text-destructive">{errors.id}</p>}
                   </div>
                   <div className="space-y-2">
                     <Label htmlFor="room-building" className="text-sm font-medium">
@@ -4930,7 +4928,7 @@ function AddRoomDialog({ onUpdated }: { onUpdated: () => void }) {
                       required
                       aria-invalid={!!errors.building}
                     />
-                    {errors.building && <p className="text-xs text-red-500">{errors.building}</p>}
+                    {errors.building && <p className="text-xs text-destructive">{errors.building}</p>}
                   </div>
                   <div className="space-y-2">
                     <Label htmlFor="room-floor" className="text-sm font-medium">
@@ -5002,7 +5000,7 @@ function AddRoomDialog({ onUpdated }: { onUpdated: () => void }) {
                           <SelectItem value="Mechanical Lab">Mechanical Lab</SelectItem>
                         </SelectContent>
                       </Select>
-                      {errors.labType && <p className="text-xs text-red-500">{errors.labType}</p>}
+                      {errors.labType && <p className="text-xs text-destructive">{errors.labType}</p>}
                     </div>
                   )}
                 </div>
@@ -5046,16 +5044,16 @@ function AddRoomDialog({ onUpdated }: { onUpdated: () => void }) {
       {/* Confirmation overlay rendered after Dialog, not inside it */}
       {showConfirm && (
         <div className="fixed inset-0 flex items-center justify-center z-[100] bg-black/40">
-          <div className="bg-white rounded-lg shadow-lg p-8 max-w-md w-full">
-            <h2 className="text-lg font-bold mb-4">Confirm Room Submission</h2>
+          <div className="bg-card text-card-foreground border border-border rounded-xl shadow-lg p-6 max-w-md w-full">
+            <h2 className="font-headline text-lg font-medium mb-4">Confirm room submission</h2>
             <div className="mb-4 space-y-1 text-sm">
-              <div><b>Room ID:</b> {formData.id}</div>
-              <div><b>Building:</b> {formData.building}</div>
-              <div><b>Floor:</b> {formData.floor}</div>
-              <div><b>Capacity:</b> {formData.capacity}</div>
-              <div><b>Type:</b> {formData.isLab ? `Lab (${formData.labType})` : 'Classroom'}</div>
-              <div><b>Lab Type:</b> {formData.isLab ? (formData.labType || <span className="text-red-500">Required</span>) : 'N/A'}</div>
-              <div><b>Equipment:</b> {formData.equipment.length > 0 ? formData.equipment.join(', ') : 'None'}</div>
+              <div><span className="font-medium">Room ID:</span> {formData.id}</div>
+              <div><span className="font-medium">Building:</span> {formData.building}</div>
+              <div><span className="font-medium">Floor:</span> {formData.floor}</div>
+              <div><span className="font-medium">Capacity:</span> {formData.capacity}</div>
+              <div><span className="font-medium">Type:</span> {formData.isLab ? `Lab (${formData.labType})` : 'Classroom'}</div>
+              <div><span className="font-medium">Lab Type:</span> {formData.isLab ? (formData.labType || <span className="text-destructive">Required</span>) : 'N/A'}</div>
+              <div><span className="font-medium">Equipment:</span> {formData.equipment.length > 0 ? formData.equipment.join(', ') : 'None'}</div>
             </div>
             <div className="flex gap-2 justify-end">
               <Button variant="secondary" onClick={() => setShowConfirm(false)} disabled={saving}>Back</Button>
@@ -5425,16 +5423,16 @@ function DeleteItemDialog({ type, item, onDeleted }: {
         <Button 
           variant="outline" 
           size="sm"
-          className="text-red-600 hover:text-red-700 hover:bg-red-50 border-red-200"
+          className="text-destructive hover:text-destructive hover:bg-destructive/10 border-destructive/30"
         >
-          <Trash2 className="h-4 w-4" />
+          <Trash2 className="h-4 w-4" strokeWidth={1.5} />
         </Button>
       </DialogTrigger>
       <DialogContent className="sm:max-w-md">
         <DialogHeader>
-          <DialogTitle className="flex items-center gap-2 text-red-600">
-            <AlertTriangle className="h-5 w-5" />
-            Confirm Deletion
+          <DialogTitle className="flex items-center gap-2 text-destructive">
+            <AlertTriangle className="h-5 w-5" strokeWidth={1.5} />
+            Confirm deletion
           </DialogTitle>
           <DialogDescription>
             Are you sure you want to delete this {type.slice(0, -1)}?
@@ -5442,11 +5440,11 @@ function DeleteItemDialog({ type, item, onDeleted }: {
         </DialogHeader>
         
         <div className="py-4">
-          <div className="bg-gray-50 rounded-lg p-4 border">
-            <p className="font-medium text-gray-900">
+          <div className="bg-muted rounded-lg p-4 border border-border">
+            <p className="font-medium text-foreground">
               {getDisplayName(type, item)}
             </p>
-            <p className="text-sm text-gray-500 mt-1">
+            <p className="text-sm text-muted-foreground mt-1">
               This action cannot be undone. If this {type.slice(0, -1)} is referenced by other records, deletion will be prevented.
             </p>
           </div>

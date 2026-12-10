@@ -1,5 +1,5 @@
-import { AuthPageSkeleton } from "@/components/dashboard-skeleton";
+import { LandingPageSkeleton } from "@/components/dashboard-skeleton";
 
 export default function Loading() {
-  return <AuthPageSkeleton />;
+  return <LandingPageSkeleton />;
 }

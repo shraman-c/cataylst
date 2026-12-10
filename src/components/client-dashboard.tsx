@@ -5,8 +5,13 @@ import { usePathname } from "next/navigation";
 import { Suspense, useCallback, useEffect, useRef, useState, useTransition } from "react";
 import { DashboardShellSkeleton } from "@/components/dashboard-skeleton";
 
+function DynamicDashboardFallback() {
+  const pathname = usePathname();
+  return <DashboardShellSkeleton tab={getTabFromPath(pathname)} />;
+}
+
 const LazyCatalystDashboard = dynamic(() => import("@/components/catalyst-dashboard"), {
-  loading: () => <DashboardShellSkeleton />,
+  loading: () => <DynamicDashboardFallback />,
 });
 
 interface ClientDashboardProps {

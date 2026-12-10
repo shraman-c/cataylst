@@ -122,15 +122,15 @@ export default function RegisterPage() {
   const userList = role === 'student' ? availableUsers.students : availableUsers.teachers;
 
   return (
-    <div className="flex min-h-screen items-center justify-center bg-muted/40">
+    <div className="flex min-h-screen items-center justify-center bg-background p-6">
        <Card className="w-full max-w-sm">
-        <CardHeader className="text-center">
-            <div className="flex items-center justify-center gap-2 mb-4">
-                <CatalystIcon className="h-8 w-8 text-primary" />
-                <span className="text-2xl font-headline font-semibold text-primary">Catalyst</span>
+        <CardHeader className="text-left">
+            <div className="flex items-center gap-2.5 mb-4">
+                <CatalystIcon className="h-5 w-5 text-primary" />
+                <span className="text-lg font-headline font-medium tracking-tight text-foreground">Catalyst</span>
             </div>
-          <CardTitle>Create New User</CardTitle>
-          <CardDescription>Add a new admin, teacher, or student to the system.</CardDescription>
+          <CardTitle>Create user account</CardTitle>
+          <CardDescription className="leading-relaxed">Add an admin, teacher, or student account</CardDescription>
         </CardHeader>
         <CardContent>
           <Form {...form}>
@@ -204,7 +204,7 @@ export default function RegisterPage() {
                   <FormItem>
                     <FormLabel>Password</FormLabel>
                     <FormControl>
-                      <Input type="password" placeholder="••••••••" {...field} disabled={isLoading} />
+                      <Input type="password" placeholder="Password" {...field} disabled={isLoading} />
                     </FormControl>
                     <FormMessage />
                   </FormItem>
@@ -218,8 +218,8 @@ export default function RegisterPage() {
           </Form>
         </CardContent>
          <CardFooter>
-            <p className="text-xs text-center text-muted-foreground w-full">
-                Return to <Link href="/dashboard" className="text-primary hover:underline">Dashboard</Link>.
+            <p className="text-xs text-left text-muted-foreground leading-relaxed w-full">
+                Return to <Link href="/dashboard" className="text-primary hover:underline">Dashboard</Link>
             </p>
         </CardFooter>
       </Card>

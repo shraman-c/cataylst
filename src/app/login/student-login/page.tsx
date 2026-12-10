@@ -78,15 +78,15 @@ export default function LoginPage() {
   }
 
   return (
-    <div className="flex min-h-screen items-center justify-center bg-gradient-to-tl from-slate-900 via-purple-400 to-gray-900 bg-cover">
+    <div className="flex min-h-screen items-center justify-center bg-background p-6">
        <Card className="w-full max-w-sm">
-        <CardHeader className="text-center">
-            <div className="flex items-center justify-center gap-2 mb-4">
-                <CatalystIcon className="h-8 w-8 text-primary" />
-                <span className="text-2xl font-headline font-semibold text-primary">Catalyst</span>
+        <CardHeader className="text-left">
+            <div className="flex items-center gap-2.5 mb-4">
+                <CatalystIcon className="h-5 w-5 text-primary" />
+                <span className="text-lg font-headline font-medium tracking-tight text-foreground">Catalyst</span>
             </div>
-          <CardTitle>Welcome Back</CardTitle>
-          <CardDescription>Enter your credentials to access your dashboard</CardDescription>
+          <CardTitle>Student sign in</CardTitle>
+          <CardDescription className="leading-relaxed">Enter your student ID and password</CardDescription>
         </CardHeader>
         <CardContent>
           <Form {...form}>
@@ -96,9 +96,9 @@ export default function LoginPage() {
                 name="username"
                 render={({ field }) => (
                   <FormItem>
-                    <FormLabel>Student ID or Email</FormLabel>
+                    <FormLabel>Student ID or email</FormLabel>
                     <FormControl>
-                      <Input placeholder="AU/••••/•••••••" {...field} disabled={isLoading} />
+                      <Input placeholder="AU/2024/0001" {...field} disabled={isLoading} />
                     </FormControl>
                     <FormMessage />
                   </FormItem>
@@ -111,7 +111,7 @@ export default function LoginPage() {
                   <FormItem>
                     <FormLabel>Password</FormLabel>
                     <FormControl>
-                      <Input type="password" placeholder="••••••••" {...field} disabled={isLoading} />
+                      <Input type="password" placeholder="Password" {...field} disabled={isLoading} />
                     </FormControl>
                     <FormMessage />
                   </FormItem>
@@ -124,8 +124,8 @@ export default function LoginPage() {
           </Form>
         </CardContent>
         <CardFooter>
-            <p className="text-xs text-center text-muted-foreground w-full">
-                Contact your administrator if you have trouble logging in.
+            <p className="text-xs text-left text-muted-foreground leading-relaxed w-full">
+                Contact your administrator if you need account access
             </p>
         </CardFooter>
       </Card>
